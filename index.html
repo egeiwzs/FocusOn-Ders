@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FocusHub | Ders Asistanı</title>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --accent: #38bdf8; --text: #f1f5f9; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Menü Butonları */
+        .menu { display: flex; gap: 10px; margin-bottom: 20px; }
+        .menu-btn { background: var(--card); border: 2px solid var(--accent); color: white; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .menu-btn.active { background: var(--accent); color: var(--bg); }
+
+        /* Bölümler */
+        .content-section { display: none; width: 100%; max-width: 500px; background: var(--card); padding: 30px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); text-align: center; }
+        .content-section.active { display: block; }
+
+        /* Tasarım Detayları */
+        h2 { color: var(--accent); margin-bottom: 20px; }
+        .timer { font-size: 2.5rem; font-weight: 800; margin: 20px 0; font-family: monospace; }
+        button.action-btn { background: var(--accent); border: none; padding: 12px 25px; border-radius: 8px; font-weight: bold; cursor: pointer; margin: 5px; }
+        input, select { width: 90%; padding: 12px; margin-bottom: 15px; border-radius: 8px; border: none; background: #334155; color: white; }
+        ul { list-style: none; padding: 0; text-align: left; }
+        li { background: #334155; margin: 5px 0; padding: 10px; border-radius: 5px; display: flex; justify-content: space-between; }
+    </style>
+</head>
+<body>
+
+    <h1 style="margin-bottom: 10px;">FocusOn Ders</h1>
+    <p style="margin-bottom: 30px; opacity: 0.7;">Bugün ne yapmak istersin?</p>
+
+    <div class="menu">
+        <button class="menu-btn active" onclick="tabDegistir('sayac-bolumu', this)">⏳ Sayaçlar</button>
+        <button class="menu-btn" onclick="tabDegistir('kronometre-bolumu', this)">⏱️ Kronometre</button>
+        <button class="menu-btn" onclick="tabDegistir('soru-bolumu', this)">✍️ Soru Takip</button>
+    </div>
+
+    <div id="sayac-bolumu" class="content-section active">
+        <h2>Sınav Sayaçları</h2>
+        <div id="yks-timer" class="timer">--:--:--</div>
+        <p>YKS 2026'ya Kalan</p>
+        <hr style="opacity: 0.2; margin: 20px 0;">
+        <div id="lgs-timer" class="timer">--:--:--</div>
+        <p>LGS 2026'ya Kalan</p>
+    </div>
+
+    <div id="kronometre-bolumu" class="content-section">
+        <h2>Ders Süresi</h2>
+        <div id="stopwatch" class="timer">00:00:00</div>
+        <button class="action-btn" onclick="startStopwatch()">Başlat</button>
+        <button class="action-btn" style="background: #fbbf24;" onclick="stopStopwatch()">Durdur</button>
+        <button class="action-btn" style="background: #ef4444;" onclick="resetStopwatch()">Sıfırla</button>
+    </div>
+
+    <div id="soru-bolumu" class="content-section">
+        <h2>Soru Takip Paneli</h2>
+        <select id="lesson-select">
+            <option value="Matematik">Matematik</option>
+            <option value="Türkçe/Edebiyat">Türkçe/Edebiyat</option>
+            <option value="Fen Bilimleri">Fen Bilimleri</option>
+            <option value="Sosyal Bilgiler">Sosyal Bilgiler</option>
+            <option value="İngilizce">İngilizce</option>
+            <option value="Fizik">Fizik</option>
+            <option value="Kimya">Kimya</option>
+            <option value="Biyoloji">Biyoloji</option>
+        </select>
+        <input type="number" id="question-count" placeholder="Kaç soru çözdün?">
+        <button class="action-btn" onclick="addQuestions()">Listeye Ekle</button>
+        <ul id="stats-list"></ul>
+        <button onclick="clearAllData()" style="background: none; color: gray; border: none; font-size: 11px; margin-top: 20px; cursor: pointer;">Verileri Sıfırla</button>
+    </div>
+
+    <script>
+        // --- MENÜ GEÇİŞ MANTIĞI ---
+        function tabDegistir(bolumId, btn) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(bolumId).classList.add('active');
+            btn.classList.add('active');
+        }
+
+        // --- GERİ SAYIM ---
+        function updateTimers() {
+            const now = new Date().getTime();
+            const dates = {
+                "yks-timer": new Date("June 20, 2026 10:00:00").getTime(),
+                "lgs-timer": new Date("June 7, 2026 09:30:00").getTime()
+            };
+            for (let id in dates) {
+                let diff = dates[id] - now;
+                let d = Math.floor(diff / (1000 * 60 * 60 * 24));
+                let h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                let m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                document.getElementById(id).innerText = `${d}g ${h}s ${m}d`;
+            }
+        }
+        setInterval(updateTimers, 60000); updateTimers();
+
+        // --- KRONOMETRE ---
+        let sec = 0, clock;
+        function startStopwatch() {
+            if (clock) return;
+            clock = setInterval(() => {
+                sec++;
+                let h = String(Math.floor(sec/3600)).padStart(2,'0');
+                let m = String(Math.floor((sec%3600)/60)).padStart(2,'0');
+                let s = String(sec%60).padStart(2,'0');
+                document.getElementById("stopwatch").innerText = `${h}:${m}:${s}`;
+            }, 1000);
+        }
+        function stopStopwatch() { clearInterval(clock); clock = null; }
+        function resetStopwatch() { stopStopwatch(); sec = 0; document.getElementById("stopwatch").innerText = "00:00:00"; }
+
+        // --- SORU TAKİP & KAYDETME ---
+        let data = JSON.parse(localStorage.getItem("studyData")) || {};
+        function updateUI() {
+            const list = document.getElementById("stats-list");
+            list.innerHTML = "";
+            for (let d in data) {
+                list.innerHTML += `<li><span>${d}</span> <strong>${data[d]} Soru</strong></li>`;
+            }
+        }
+        function addQuestions() {
+            const lesson = document.getElementById("lesson-select").value;
+            const count = parseInt(document.getElementById("question-count").value);
+            if (count > 0) {
+                data[lesson] = (data[lesson] || 0) + count;
+                localStorage.setItem("studyData", JSON.stringify(data));
+                updateUI();
+                document.getElementById("question-count").value = "";
+            }
+        }
+        function clearAllData() { if(confirm("Tüm veriler silinsin mi?")) { localStorage.clear(); data = {}; updateUI(); } }
+        updateUI();
+    </script>
+</body>
+</html>
